@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>اسم الموقع</title>
+<title>Dargoncotactmoney</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -30,14 +30,21 @@ input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1p
 .balance b{display:block;font-size:2rem;line-height:1.1}
 .balance span{color:#b9d1c9;font-size:.9rem}
 .who{color:var(--muted);direction:ltr;text-align:right;word-break:break-all;margin:0 0 6px}
-.soon{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);margin-bottom:16px}
 .out{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;color:var(--ink);cursor:pointer}
 .hide{display:none}
+h2{font-size:1.15rem;margin:18px 0 8px}
+.demo{background:#fff4d6;border:1px solid var(--coin);border-radius:10px;padding:10px 12px;font-size:.9rem;margin-bottom:12px}
+.offer{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+.offer b{display:block}
+.offer span{color:var(--muted);font-size:.9rem}
+.claim{flex:none;min-width:70px;padding:9px 12px;border:0;border-radius:10px;background:var(--coin);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+.claim:disabled{background:var(--line);color:var(--muted);cursor:default}
+#offerMsg{min-height:1.4em;font-size:.95rem;margin-bottom:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>اسم الموقع</h1>
+  <h1 dir="ltr" style="text-align:right">Dargoncotactmoney</h1>
   <p class="sub">اجمع نقاط من المهام واسحبها. الموقع حالياً في مرحلة التجربة.</p>
 
   <div id="auth" class="panel hide">
@@ -59,7 +66,10 @@ input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1p
       <div class="coin"></div>
       <div><b id="points">0</b><span>نقطة في رصيدك</span></div>
     </div>
-    <div class="soon">صفحة العروض قريباً. النقاط الحالية تجريبية ولا يمكن سحبها بعد.</div>
+    <h2>العروض</h2>
+    <div class="demo">⚠️ عروض تجريبية للاختبار فقط. النقاط لا تُسحب ولا تقابل أموالاً حقيقية.</div>
+    <div id="offers"></div>
+    <div id="offerMsg" role="status"></div>
     <button class="out" onclick="logout()">تسجيل الخروج</button>
   </div>
 </div>
@@ -120,6 +130,36 @@ async function showFor(session){
   $("points").textContent = "...";
   const { data } = await sb.from("profiles").select("points").eq("id", session.user.id).maybeSingle();
   $("points").textContent = data ? Number(data.points).toLocaleString("en-US") : "0";
+  loadOffers();
+}
+
+const OFFERS = [
+  { id: "survey1", t: "استبيان قصير", d: "أجب عن 5 أسئلة عن عاداتك", p: 50 },
+  { id: "app1", t: "جرّب تطبيقاً", d: "نزّل التطبيق وشغّله دقيقة", p: 120 },
+  { id: "video1", t: "شاهد فيديو", d: "فيديو تعريفي مدته 30 ثانية", p: 20 },
+  { id: "game1", t: "العب لعبة", d: "وصّل إلى المستوى 5", p: 300 }
+];
+
+async function loadOffers(){
+  const { data } = await sb.from("transactions").select("ref").eq("source", "demo");
+  const done = new Set((data || []).map(r => r.ref.split(":")[0]));
+  $("offers").innerHTML = OFFERS.map(o =>
+    `<div class="offer"><div><b>${o.t}</b><span>${o.d}</span></div>` +
+    `<button class="claim" ${done.has(o.id) ? "disabled" : ""} onclick="claim('${o.id}')">` +
+    `${done.has(o.id) ? "تم ✓" : "+" + o.p}</button></div>`).join("");
+}
+
+async function claim(id){
+  const m = $("offerMsg"); m.className = ""; m.textContent = "جاري التنفيذ...";
+  const { data, error } = await sb.rpc("demo_claim", { p_offer: id });
+  if(error || !data || !data.ok){
+    m.className = "msg err";
+    m.textContent = data && data.reason === "already_done" ? "أكملت العرض ده قبل كده." : "تعذّر تنفيذ العرض. جرّب تاني.";
+    loadOffers(); return;
+  }
+  m.className = "msg ok"; m.textContent = "تمت إضافة " + data.points + " نقطة تجريبية.";
+  const { data: s } = await sb.auth.getSession();
+  if(s.session) showFor(s.session);
 }
 
 sb.auth.onAuthStateChange((_event, session) => { showFor(session); });
