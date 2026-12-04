@@ -19,7 +19,7 @@ h1{font-size:1.6rem;font-weight:800;margin:0 0 4px}
 .tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:10px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
 .tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 label{display:block;font-weight:600;margin:12px 0 4px}
-input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink);direction:ltr;text-align:left}
+input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink);direction:ltr;text-align:left}
 input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1px}
 .go{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:800;cursor:pointer}
 .go:disabled{opacity:.6}
@@ -30,6 +30,7 @@ input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1p
 .balance b{display:block;font-size:2rem;line-height:1.1}
 .balance span{color:#b9d1c9;font-size:.9rem}
 .who{color:var(--muted);direction:ltr;text-align:right;word-break:break-all;margin:0 0 6px}
+.soon{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);margin-bottom:16px}
 .out{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;color:var(--ink);cursor:pointer}
 .hide{display:none}
 h2{font-size:1.15rem;margin:18px 0 8px}
@@ -70,6 +71,24 @@ h2{font-size:1.15rem;margin:18px 0 8px}
     <div class="demo">⚠️ عروض تجريبية للاختبار فقط. النقاط لا تُسحب ولا تقابل أموالاً حقيقية.</div>
     <div id="offers"></div>
     <div id="offerMsg" role="status"></div>
+    <h2>السحب</h2>
+    <div class="panel" style="margin-bottom:16px">
+      <p style="margin:0">الرصيد القابل للسحب: <b id="wd">0</b> نقطة</p>
+      <p class="sub" style="margin:4px 0 0;font-size:.9rem">الحد الأدنى 1000 نقطة (1000 نقطة = 1$). النقاط التجريبية لا تُحسب. الطلبات تُراجع يدوياً.</p>
+      <label for="wdMethod">طريقة السحب</label>
+      <select id="wdMethod">
+        <option value="vodafone_cash">فودافون كاش</option>
+        <option value="paypal">PayPal</option>
+        <option value="giftcard">كرت هدايا</option>
+      </select>
+      <label for="wdAccount">رقم الحساب أو الإيميل</label>
+      <input id="wdAccount" type="text" placeholder="رقم المحفظة أو إيميل PayPal">
+      <label for="wdPoints">عدد النقاط</label>
+      <input id="wdPoints" type="number" min="1000" step="1" placeholder="1000">
+      <button class="go" onclick="requestWithdraw()">طلب سحب</button>
+      <div id="wdMsg" class="msg" role="status"></div>
+      <div id="wdList"></div>
+    </div>
     <button class="out" onclick="logout()">تسجيل الخروج</button>
   </div>
 </div>
@@ -129,8 +148,10 @@ async function showFor(session){
   $("who").textContent = session.user.email;
   $("points").textContent = "...";
   const { data } = await sb.from("profiles").select("points").eq("id", session.user.id).maybeSingle();
-  $("points").textContent = data ? Number(data.points).toLocaleString("en-US") : "0";
+  curPoints = data ? Number(data.points) : 0;
+  $("points").textContent = curPoints.toLocaleString("en-US");
   loadOffers();
+  loadWithdraw();
 }
 
 const OFFERS = [
@@ -158,6 +179,45 @@ async function claim(id){
     loadOffers(); return;
   }
   m.className = "msg ok"; m.textContent = "تمت إضافة " + data.points + " نقطة تجريبية.";
+  const { data: s } = await sb.auth.getSession();
+  if(s.session) showFor(s.session);
+}
+
+let curPoints = 0;
+const METHODS = { vodafone_cash: "فودافون كاش", paypal: "PayPal", giftcard: "كرت هدايا" };
+const STATUS = { pending: "قيد المراجعة", paid: "تم الدفع", rejected: "مرفوض" };
+
+async function loadWithdraw(){
+  const { data: d } = await sb.from("transactions").select("points").eq("source", "demo");
+  const demo = (d || []).reduce((s, r) => s + Number(r.points), 0);
+  $("wd").textContent = Math.max(0, curPoints - demo).toLocaleString("en-US");
+  const { data: w } = await sb.from("withdrawals").select("points,method,status,created_at")
+    .order("created_at", { ascending: false }).limit(10);
+  $("wdList").innerHTML = (w || []).map(r =>
+    `<div class="offer" style="margin-top:10px"><div><b>${r.points} نقطة</b><span>${METHODS[r.method] || ""}</span></div>` +
+    `<span>${STATUS[r.status] || ""}</span></div>`).join("");
+}
+
+async function requestWithdraw(){
+  const m = $("wdMsg");
+  const points = parseInt($("wdPoints").value, 10), method = $("wdMethod").value, account = $("wdAccount").value.trim();
+  if(!points || !account){ m.className = "msg err"; m.textContent = "اكتب عدد النقاط وبيانات الحساب."; return; }
+  m.className = "msg"; m.textContent = "جاري الإرسال...";
+  const { data, error } = await sb.rpc("request_withdrawal", { p_points: points, p_method: method, p_account: account });
+  const reasons = {
+    below_min: "الحد الأدنى للسحب 1000 نقطة.",
+    insufficient: "رصيدك القابل للسحب لا يكفي.",
+    pending_exists: "عندك طلب سحب قيد المراجعة بالفعل.",
+    bad_account: "بيانات الحساب غير صالحة.",
+    bad_method: "طريقة السحب غير صالحة."
+  };
+  if(error || !data || !data.ok){
+    m.className = "msg err";
+    m.textContent = (data && reasons[data.reason]) || "تعذّر إرسال الطلب. جرّب تاني.";
+    return;
+  }
+  m.className = "msg ok"; m.textContent = "تم إرسال الطلب وسيُراجع يدوياً.";
+  $("wdAccount").value = ""; $("wdPoints").value = "";
   const { data: s } = await sb.auth.getSession();
   if(s.session) showFor(s.session);
 }
