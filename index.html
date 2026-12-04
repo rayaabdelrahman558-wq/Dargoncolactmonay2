@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اسم الموقع</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1f6f3;--ink:#13302a;--muted:#5d7770;--line:#cfe0d9;--card:#ffffff;--brand:#1c6b57;--coin:#f2b134;--err:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,sans-serif;line-height:1.7;min-height:100vh}
+.wrap{max-width:440px;margin:0 auto;padding:28px 18px}
+h1{font-size:1.6rem;font-weight:800;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 22px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--bg);border-radius:10px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.tabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink);direction:ltr;text-align:left}
+input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1px}
+.go{width:100%;margin-top:18px;padding:13px;border:0;border-radius:10px;background:var(--brand);color:#fff;font:inherit;font-weight:800;cursor:pointer}
+.go:disabled{opacity:.6}
+.msg{margin-top:14px;font-size:.95rem;min-height:1.4em}
+.msg.err{color:var(--err)}.msg.ok{color:var(--brand)}
+.balance{display:flex;align-items:center;gap:14px;background:var(--ink);color:#fff;border-radius:14px;padding:20px;margin-bottom:16px}
+.coin{width:46px;height:46px;border-radius:50%;background:var(--coin);flex:none;border:4px solid #d99a1c}
+.balance b{display:block;font-size:2rem;line-height:1.1}
+.balance span{color:#b9d1c9;font-size:.9rem}
+.who{color:var(--muted);direction:ltr;text-align:right;word-break:break-all;margin:0 0 6px}
+.soon{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);margin-bottom:16px}
+.out{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;color:var(--ink);cursor:pointer}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>اسم الموقع</h1>
+  <p class="sub">اجمع نقاط من المهام واسحبها. الموقع حالياً في مرحلة التجربة.</p>
+
+  <div id="auth" class="panel hide">
+    <div class="tabs">
+      <button id="tabLogin" class="on" onclick="setMode('login')">تسجيل الدخول</button>
+      <button id="tabSignup" onclick="setMode('signup')">حساب جديد</button>
+    </div>
+    <label for="email">البريد الإلكتروني</label>
+    <input id="email" type="email" autocomplete="email" placeholder="name@example.com">
+    <label for="pass">كلمة المرور</label>
+    <input id="pass" type="password" autocomplete="current-password" placeholder="6 أحرف على الأقل">
+    <button id="submit" class="go" onclick="submitAuth()">تسجيل الدخول</button>
+    <div id="msg" class="msg" role="status"></div>
+  </div>
+
+  <div id="dash" class="hide">
+    <p class="who" id="who"></p>
+    <div class="balance">
+      <div class="coin"></div>
+      <div><b id="points">0</b><span>نقطة في رصيدك</span></div>
+    </div>
+    <div class="soon">صفحة العروض قريباً. النقاط الحالية تجريبية ولا يمكن سحبها بعد.</div>
+    <button class="out" onclick="logout()">تسجيل الخروج</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = "https://nkvjgguzexoyarslouit.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5rdmpnZ3V6ZXhveWFyc2xvdWl0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzOTExNjgsImV4cCI6MjExMTk2NzE2OH0.fLTfH6BmOJ-WfxKtuSB17TGD1CvOXcAdxnwh8gNTHuk";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let mode = "login";
+const $ = id => document.getElementById(id);
+
+function say(text, type){ const m=$("msg"); m.textContent=text; m.className="msg "+(type||""); }
+
+function setMode(m){
+  mode = m;
+  $("tabLogin").classList.toggle("on", m==="login");
+  $("tabSignup").classList.toggle("on", m==="signup");
+  $("submit").textContent = m==="login" ? "تسجيل الدخول" : "إنشاء الحساب";
+  $("pass").autocomplete = m==="login" ? "current-password" : "new-password";
+  say("");
+}
+
+function errText(e){
+  const t = (e && e.message || "").toLowerCase();
+  if(t.includes("invalid login")) return "الإيميل أو كلمة المرور غير صحيحة.";
+  if(t.includes("already registered")) return "الإيميل ده مسجّل قبل كده. جرّب تسجيل الدخول.";
+  if(t.includes("at least 6")) return "كلمة المرور لازم تكون 6 أحرف على الأقل.";
+  if(t.includes("rate limit")) return "محاولات كتير. استنى شوية وجرّب تاني.";
+  if(t.includes("not confirmed")) return "أكّد إيميلك من الرسالة اللي وصلتلك أولاً.";
+  return "حصلت مشكلة. جرّب تاني بعد شوية.";
+}
+
+async function submitAuth(){
+  const email = $("email").value.trim(), password = $("pass").value;
+  if(!email || !password){ say("اكتب الإيميل وكلمة المرور.", "err"); return; }
+  $("submit").disabled = true; say("جاري التنفيذ...");
+  try{
+    if(mode==="signup"){
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if(error) throw error;
+      if(!data.session) say("تم إنشاء الحساب. افتح إيميلك وأكّد الحساب ثم سجّل الدخول.", "ok");
+    } else {
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if(error) throw error;
+    }
+  }catch(e){ say(errText(e), "err"); }
+  $("submit").disabled = false;
+}
+
+async function logout(){ await sb.auth.signOut(); }
+
+async function showFor(session){
+  if(!session){ $("dash").classList.add("hide"); $("auth").classList.remove("hide"); return; }
+  $("auth").classList.add("hide"); $("dash").classList.remove("hide");
+  $("who").textContent = session.user.email;
+  $("points").textContent = "...";
+  const { data } = await sb.from("profiles").select("points").eq("id", session.user.id).maybeSingle();
+  $("points").textContent = data ? Number(data.points).toLocaleString("en-US") : "0";
+}
+
+sb.auth.onAuthStateChange((_event, session) => { showFor(session); });
+sb.auth.getSession().then(({ data }) => showFor(data.session));
+$("pass").addEventListener("keydown", e => { if(e.key==="Enter") submitAuth(); });
+</script>
+</body>
+</html>
