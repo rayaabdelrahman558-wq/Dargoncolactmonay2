@@ -89,6 +89,13 @@ h2{font-size:1.15rem;margin:18px 0 8px}
       <div id="wdMsg" class="msg" role="status"></div>
       <div id="wdList"></div>
     </div>
+    <h2>الإحالة</h2>
+    <div class="panel" style="margin-bottom:16px">
+      <p style="margin:0 0 8px">ادعُ أصدقاءك واحصل على 10% من نقاطهم الحقيقية.</p>
+      <input id="refLink" type="text" readonly>
+      <button id="copyBtn" class="go" onclick="copyRef()">نسخ الرابط</button>
+      <p id="refStats" class="sub" style="margin:12px 0 0"></p>
+    </div>
     <button class="out" onclick="logout()">تسجيل الخروج</button>
   </div>
 </div>
@@ -118,6 +125,7 @@ function errText(e){
   if(t.includes("invalid login")) return "الإيميل أو كلمة المرور غير صحيحة.";
   if(t.includes("already registered")) return "الإيميل ده مسجّل قبل كده. جرّب تسجيل الدخول.";
   if(t.includes("at least 6")) return "كلمة المرور لازم تكون 6 أحرف على الأقل.";
+  if(t.includes("database error")) return "الإيميل ده غير مسموح. استخدم إيميل حقيقي.";
   if(t.includes("rate limit")) return "محاولات كتير. استنى شوية وجرّب تاني.";
   if(t.includes("not confirmed")) return "أكّد إيميلك من الرسالة اللي وصلتلك أولاً.";
   return "حصلت مشكلة. جرّب تاني بعد شوية.";
@@ -129,7 +137,7 @@ async function submitAuth(){
   $("submit").disabled = true; say("جاري التنفيذ...");
   try{
     if(mode==="signup"){
-      const { data, error } = await sb.auth.signUp({ email, password });
+      const { data, error } = await sb.auth.signUp({ email, password, options: { data: { ref: REF } } });
       if(error) throw error;
       if(!data.session) say("تم إنشاء الحساب. افتح إيميلك وأكّد الحساب ثم سجّل الدخول.", "ok");
     } else {
@@ -147,11 +155,13 @@ async function showFor(session){
   $("auth").classList.add("hide"); $("dash").classList.remove("hide");
   $("who").textContent = session.user.email;
   $("points").textContent = "...";
-  const { data } = await sb.from("profiles").select("points").eq("id", session.user.id).maybeSingle();
+  const { data } = await sb.from("profiles").select("points,ref_code").eq("id", session.user.id).maybeSingle();
+  myCode = data ? data.ref_code || "" : "";
   curPoints = data ? Number(data.points) : 0;
   $("points").textContent = curPoints.toLocaleString("en-US");
   loadOffers();
   loadWithdraw();
+  loadReferral();
 }
 
 const OFFERS = [
@@ -181,6 +191,29 @@ async function claim(id){
   m.className = "msg ok"; m.textContent = "تمت إضافة " + data.points + " نقطة تجريبية.";
   const { data: s } = await sb.auth.getSession();
   if(s.session) showFor(s.session);
+}
+
+let REF = "";
+try{
+  const q = (new URLSearchParams(location.search).get("ref") || "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 16);
+  if(q) localStorage.setItem("ref", q);
+  REF = localStorage.getItem("ref") || "";
+}catch(e){}
+
+let myCode = "";
+
+async function loadReferral(){
+  $("refLink").value = location.origin + "/?ref=" + myCode;
+  const { data } = await sb.rpc("referral_stats");
+  if(data) $("refStats").textContent = "عدد المدعوين: " + data.count + " · مكافآت الإحالة: " + data.bonus + " نقطة";
+}
+
+async function copyRef(){
+  const el = $("refLink");
+  try{ await navigator.clipboard.writeText(el.value); }
+  catch(e){ el.select(); document.execCommand("copy"); }
+  $("copyBtn").textContent = "تم النسخ ✓";
+  setTimeout(() => { $("copyBtn").textContent = "نسخ الرابط"; }, 2000);
 }
 
 let curPoints = 0;
@@ -227,4 +260,5 @@ sb.auth.getSession().then(({ data }) => showFor(data.session));
 $("pass").addEventListener("keydown", e => { if(e.key==="Enter") submitAuth(); });
 </script>
 </body>
-</html>
+        </html>
+        
