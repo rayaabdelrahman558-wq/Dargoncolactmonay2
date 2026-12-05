@@ -33,6 +33,8 @@ input:focus,button:focus-visible{outline:3px solid var(--coin);outline-offset:1p
 .soon{border:1px dashed var(--line);border-radius:12px;padding:16px;color:var(--muted);margin-bottom:16px}
 .out{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;color:var(--ink);cursor:pointer}
 .hide{display:none}
+.foot{text-align:center;color:var(--muted);font-size:.9rem;margin-top:28px}
+.foot a{color:var(--brand)}
 h2{font-size:1.15rem;margin:18px 0 8px}
 .demo{background:#fff4d6;border:1px solid var(--coin);border-radius:10px;padding:10px 12px;font-size:.9rem;margin-bottom:12px}
 .offer{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
@@ -98,6 +100,7 @@ h2{font-size:1.15rem;margin:18px 0 8px}
     </div>
     <button class="out" onclick="logout()">تسجيل الخروج</button>
   </div>
+  <p class="foot"><a href="info.html#about">من نحن</a> · <a href="info.html#terms">الشروط</a> · <a href="info.html#privacy">الخصوصية</a></p>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -260,5 +263,5 @@ sb.auth.getSession().then(({ data }) => showFor(data.session));
 $("pass").addEventListener("keydown", e => { if(e.key==="Enter") submitAuth(); });
 </script>
 </body>
-        </html>
-        
+  </html>
+  
